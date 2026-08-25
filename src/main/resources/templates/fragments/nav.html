@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<!--
+    Shared navigation bar fragment.
+
+    Included by every page that wants the standard layout via:
+        <nav th:replace="~{fragments/nav :: navBar}"></nav>
+
+    Conventions assumed:
+      - The model attribute 'currentUser' is either AppUserPrincipal or null.
+        Every controller that renders a page using this fragment is responsible
+        for adding currentUser to its model.
+      - Spring Security's Thymeleaf dialect is on the classpath (sec:authorize,
+        sec:authentication), used here for the ADMIN-only "Admin Panel" button.
+
+    Two-tier security in action:
+      The sec:authorize="hasRole('ADMIN')" check below is the UI tier. It hides
+      the button from non-admin users so they never see it — but the URL
+      "/admin/**" is also locked down with hasRole("ADMIN") in SecurityConfig
+      AND AdminController itself carries @PreAuthorize("hasRole('ADMIN')").
+      Three independent gates: hiding the button is the cosmetic one; the
+      other two are what actually keep a forged request out.
+-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<body>
+
+<nav th:fragment="navBar" class="bg-[#0d1117] border-b border-[#30363d] sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between h-16 gap-4">
+
+            <!-- Logo + search (left side; search grows to fill available space) -->
+            <div class="flex items-center gap-4 flex-1 min-w-0">
+                <a th:href="@{/}" class="flex items-center gap-2 shrink-0">
+                    <div class="w-8 h-8 rounded-md bg-gradient-to-br from-purple-700 to-purple-900 flex items-center justify-center text-white font-bold text-sm">D</div>
+                    <span class="text-lg font-bold text-white hidden sm:inline">DesHub</span>
+                </a>
+                <form th:action="@{/search}" method="get" class="flex-1 max-w-md">
+                    <label for="navSearch" class="sr-only">Search</label>
+                    <div class="relative">
+                        <input type="search"
+                               id="navSearch"
+                               name="q"
+                               placeholder="Search by username or email..."
+                               th:value="${query}"
+                               class="w-full pl-9 pr-3 py-1.5 bg-[#0d1117] border border-[#30363d] rounded-md text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-700 focus:border-purple-700">
+                        <svg class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                        </svg>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Right side: terms, auth section -->
+            <div class="flex items-center gap-1 sm:gap-3 shrink-0">
+
+                <!-- Terms link (always visible, public route) -->
+                <a th:href="@{/terms}" class="hidden md:inline text-sm text-gray-400 hover:text-gray-200">Terms</a>
+
+                <!-- ANONYMOUS user controls -->
+                <div th:if="${currentUser == null}" class="flex items-center gap-2">
+                    <a th:href="@{/login}" class="text-sm text-gray-300 hover:text-white px-3 py-1.5">Log in</a>
+                    <a th:href="@{/register}" class="text-sm bg-purple-900 hover:bg-purple-800 text-white px-3 py-1.5 rounded-md transition-colors">Register</a>
+                </div>
+
+                <!-- AUTHENTICATED user controls -->
+                <div th:if="${currentUser != null}" class="flex items-center gap-2 sm:gap-3">
+
+                    <!-- Settings (authenticated only) -->
+                    <a th:href="@{/settings}" class="hidden md:inline text-sm text-gray-400 hover:text-gray-200">Settings</a>
+
+                    <!-- ADMIN-only panel button. sec:authorize is the UI tier of the two-tier RBAC model. -->
+                    <a sec:authorize="hasRole('ADMIN')"
+                       th:href="@{/admin}"
+                       class="hidden sm:inline-flex items-center gap-1 text-xs bg-purple-900 hover:bg-purple-800 text-white px-3 py-1.5 rounded-md transition-colors">
+                        <svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281Z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                        </svg>
+                        Admin Panel
+                    </a>
+
+                    <!--
+                        My profile pill: avatar + username, links to /profile/{currentUser.username}.
+                        The avatar switches between the real /avatar/{id} image (when the user has uploaded one)
+                        and the initial-letter placeholder. currentUserAvatarFilename is published by
+                        CurrentUserModelAdvice on every request; the filename doubles as a cache-buster on the
+                        image URL so the browser refetches immediately after an avatar re-upload.
+                    -->
+                    <a th:href="@{|/profile/${currentUser.username}|}"
+                       class="flex items-center gap-2 hover:opacity-80 transition-opacity"
+                       aria-label="My profile">
+                        <img th:if="${currentUserAvatarFilename != null}"
+                             th:src="@{|/avatar/${currentUser.id}?v=${currentUserAvatarFilename}|}"
+                             alt="Your avatar"
+                             class="w-8 h-8 rounded-full object-cover bg-[#0d1117] border border-[#30363d]">
+                        <div th:if="${currentUserAvatarFilename == null}"
+                             class="w-8 h-8 rounded-full bg-gradient-to-br from-purple-700 to-purple-900 flex items-center justify-center text-white text-sm font-bold">
+                            <span th:text="${#strings.toUpperCase(#strings.substring(currentUser.username, 0, 1))}">U</span>
+                        </div>
+                        <span class="hidden sm:inline text-sm text-gray-200" th:text="${currentUser.username}">user</span>
+                    </a>
+
+                    <!-- Sign out: POST form so the CSRF token is included automatically by Thymeleaf-Spring -->
+                    <form th:action="@{/logout}" method="post" class="inline">
+                        <button type="submit" class="text-sm text-gray-400 hover:text-red-300 px-2 py-1.5">Sign out</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</nav>
+
+</body>
+</html>

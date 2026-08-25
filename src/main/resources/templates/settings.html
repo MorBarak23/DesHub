@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Settings &middot; DesHub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[#0d1117] text-gray-100 min-h-screen">
+
+<nav th:replace="~{fragments/nav :: navBar}"></nav>
+
+<main class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+
+    <header class="mb-8">
+        <h1 class="text-3xl font-bold">Settings</h1>
+        <p class="text-sm text-gray-400 mt-1">Account preferences for <span class="text-purple-300 font-medium" th:text="${currentUser.username}">user</span>.</p>
+    </header>
+
+    <!-- ================================================================
+         ACCOUNT (unchanged from placeholder version): immutable identity.
+         ================================================================ -->
+    <section class="bg-[#161b22] border border-[#30363d] rounded-xl p-6 mb-6">
+        <h2 class="text-lg font-semibold mb-4">Account</h2>
+        <dl class="space-y-3 text-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center">
+                <dt class="w-40 text-gray-500">Username</dt>
+                <dd class="flex items-center gap-2">
+                    <span class="text-gray-100 font-medium" th:text="${currentUser.username}">username</span>
+                    <span class="text-xs bg-gray-800 border border-gray-700 text-gray-400 px-2 py-0.5 rounded">Immutable</span>
+                </dd>
+            </div>
+            <div class="flex flex-col sm:flex-row sm:items-center">
+                <dt class="w-40 text-gray-500">Role</dt>
+                <dd>
+                    <span sec:authorize="hasRole('ADMIN')"
+                          class="text-xs uppercase tracking-wider bg-emerald-900/30 border border-emerald-700 text-emerald-200 px-2 py-0.5 rounded-full">ADMIN</span>
+                    <span sec:authorize="hasRole('ARTIST')"
+                          class="text-xs uppercase tracking-wider bg-purple-900/30 border border-purple-700 text-purple-200 px-2 py-0.5 rounded-full">ARTIST</span>
+                    <span sec:authorize="hasRole('VISITOR')"
+                          class="text-xs uppercase tracking-wider bg-gray-700/30 border border-gray-600 text-gray-300 px-2 py-0.5 rounded-full">VISITOR</span>
+                </dd>
+            </div>
+        </dl>
+    </section>
+
+    <!-- ================================================================
+         PROFILE: avatar upload + read-only email + stats.
+         Bio editing lives on the profile page itself (Sprint 2). This
+         section is intentionally read-only for email; a proper email-
+         change flow with re-verification is a future iteration.
+         ================================================================ -->
+    <section class="bg-[#161b22] border border-[#30363d] rounded-xl p-6 mb-6">
+        <h2 class="text-lg font-semibold mb-4">Profile</h2>
+
+        <!-- Flash: avatar upload result (rendered on redirect from POST /settings/avatar). -->
+        <div th:if="${avatarUploadError}"
+             class="mb-4 p-3 bg-red-900/30 border border-red-700/60 rounded-md text-sm text-red-200"
+             th:text="${avatarUploadError}">Avatar upload failed.</div>
+        <div th:if="${avatarUploadSuccess}"
+             class="mb-4 p-3 bg-emerald-900/30 border border-emerald-700/60 rounded-md text-sm text-emerald-200"
+             th:text="${avatarUploadSuccess}">Avatar updated.</div>
+
+        <!--
+            Avatar block: current picture on the left (real image when set, initial-letter placeholder
+            otherwise), upload form on the right. Multipart form uses th:action so
+            thymeleaf-extras-springsecurity6 auto-injects the hidden _csrf field. AvatarStorageService
+            enforces the real allowlist (JPEG/PNG/GIF/WebP only) and size cap server-side via Tika
+            magic-byte detection; the `accept` attribute is a UX hint only.
+        -->
+        <div class="flex flex-col sm:flex-row items-center sm:items-start gap-6 mb-6">
+            <img th:if="${settingsProfile.avatarStoredFilename != null}"
+                 th:src="@{|/avatar/${currentUser.id}?v=${settingsProfile.avatarStoredFilename}|}"
+                 alt="Your avatar"
+                 class="w-24 h-24 rounded-full object-cover bg-[#0d1117] border border-[#30363d] shrink-0">
+            <div th:if="${settingsProfile.avatarStoredFilename == null}"
+                 class="w-24 h-24 rounded-full bg-gradient-to-br from-purple-700 to-purple-900 flex items-center justify-center text-white text-4xl font-bold shrink-0">
+                <span th:text="${#strings.toUpperCase(#strings.substring(currentUser.username, 0, 1))}">U</span>
+            </div>
+
+            <div class="flex-1 w-full">
+                <p class="text-sm font-medium text-gray-200 mb-1">Profile picture</p>
+                <p class="text-xs text-gray-500 mb-3">JPEG, PNG, GIF, or WebP. Max 5 MB. Replacing the current image is instant.</p>
+                <form th:action="@{/settings/avatar}"
+                      method="post"
+                      enctype="multipart/form-data"
+                      class="flex flex-col sm:flex-row sm:items-center gap-3">
+                    <input type="file"
+                           id="avatarFile"
+                           name="file"
+                           required
+                           accept="image/jpeg,image/png,image/gif,image/webp"
+                           class="w-full sm:w-auto text-sm text-gray-300 file:mr-3 file:py-2 file:px-3 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-purple-900 file:text-white hover:file:bg-purple-800 file:cursor-pointer">
+                    <button type="submit"
+                            class="bg-purple-900 hover:bg-purple-800 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-purple-700">
+                        Upload
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Read-only profile data + stats. -->
+        <dl class="space-y-3 text-sm border-t border-[#30363d] pt-6">
+            <div class="flex flex-col sm:flex-row sm:items-center">
+                <dt class="w-40 text-gray-500">Email</dt>
+                <dd class="flex items-center gap-2 min-w-0">
+                    <span class="text-gray-100 font-medium truncate" th:text="${settingsProfile.email}">user@example.com</span>
+                    <span class="text-xs bg-gray-800 border border-gray-700 text-gray-400 px-2 py-0.5 rounded shrink-0">Read-only</span>
+                </dd>
+            </div>
+            <div class="flex flex-col sm:flex-row sm:items-center">
+                <dt class="w-40 text-gray-500">Total projects</dt>
+                <dd>
+                    <span class="text-gray-100 font-medium" th:text="${settingsProfile.totalProjects}">0</span>
+                </dd>
+            </div>
+            <div class="flex flex-col sm:flex-row sm:items-center">
+                <dt class="w-40 text-gray-500">Member since</dt>
+                <dd>
+                    <span class="text-gray-100 font-medium" th:text="${#temporals.format(settingsProfile.memberSince, 'd MMM yyyy')}">1 Jan 2026</span>
+                </dd>
+            </div>
+        </dl>
+    </section>
+
+    <!-- ================================================================
+         SECURITY: change password.
+         The form itself lives in #changePasswordModal below to keep this
+         section uncluttered — one button + status banner is all that
+         shows here. UserService.changePassword still verifies
+         currentPassword with PasswordEncoder.matches BEFORE rewriting and
+         refuses no-op changes; the modal only affects presentation.
+         ================================================================ -->
+    <section class="bg-[#161b22] border border-[#30363d] rounded-xl p-6">
+        <h2 class="text-lg font-semibold mb-4">Security</h2>
+
+        <!--
+            Flash: green success banner rendered on redirect after a successful password change.
+            Displayed on the Settings page itself (NOT inside the modal) so the user sees a clean
+            confirmation on the closed, uncluttered surface after clicking "Update password".
+        -->
+        <div th:if="${passwordChangeSuccess}"
+             class="mb-4 p-3 bg-emerald-900/30 border border-emerald-700/60 rounded-md text-sm text-emerald-200 flex items-center gap-2"
+             role="status">
+            <svg class="w-4 h-4 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+            </svg>
+            <span th:text="${passwordChangeSuccess}">Password updated successfully.</span>
+        </div>
+
+        <!--
+            Local-account branch: shows the "Change password" button + summary.
+            Rendered only for LOCAL-provider users because federated (Google) accounts
+            have no local password to change; UserService.changePassword refuses cleanly
+            for a null-hash row so hiding the button here is UX polish on top of the
+            server-side gate, not the security boundary itself.
+        -->
+        <div th:if="${settingsProfile.authProvider.name() == 'LOCAL'}"
+             class="flex items-center justify-between gap-4">
+            <div class="flex-1 min-w-0">
+                <p class="text-sm font-medium text-gray-200">Password</p>
+                <p class="text-xs text-gray-500 mt-0.5">Change your password to keep your account secure.</p>
+            </div>
+            <button type="button"
+                    data-modal-open="changePasswordModal"
+                    class="shrink-0 inline-flex items-center gap-1.5 text-sm bg-[#0d1117] hover:bg-[#1f242c] border border-[#30363d] text-gray-100 px-3 py-1.5 rounded-md transition-colors focus:outline-none focus:ring-2 focus:ring-purple-700">
+                <!-- Heroicons outline "lock-closed" — signals a security-scoped action. -->
+                <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+                </svg>
+                Change password
+            </button>
+        </div>
+
+        <!--
+            Federated-account branch: shows an informational message explaining that
+            the account signs in via Google and password management happens there.
+        -->
+        <div th:if="${settingsProfile.authProvider.name() != 'LOCAL'}"
+             class="p-3 rounded-md bg-[#0d1117] border border-[#30363d] flex items-start gap-3">
+            <!-- Heroicons outline "shield-check" — reinforces the "your credentials live elsewhere" message. -->
+            <svg class="w-5 h-5 text-purple-300 mt-0.5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21.75 12c0 5.385-3.849 9.869-8.937 10.732a1.088 1.088 0 0 1-.626 0C7.099 21.869 3.25 17.385 3.25 12V6.75c0-.478.29-.909.732-1.09A19.44 19.44 0 0 1 12 3.75c2.869 0 5.615.62 8.018 1.731.442.181.732.612.732 1.09Z" />
+            </svg>
+            <div>
+                <p class="text-sm font-medium text-gray-200">Password managed by <span th:text="${settingsProfile.authProvider.name()}">GOOGLE</span></p>
+                <p class="text-xs text-gray-500 mt-0.5">This account signs in with <span th:text="${settingsProfile.authProvider.name()}">GOOGLE</span>, so there is no local password to change here. Manage your credentials with your identity provider instead.</p>
+            </div>
+        </div>
+    </section>
+
+</main>
+
+<!--
+    CHANGE PASSWORD MODAL.
+    Default state hidden. Opens on demand from the "Change password" button and
+    opens automatically after a validation failure — SettingsController flashes
+    openPasswordModal=true so the modal re-appears with the inline errors
+    visible. Password fields are always empty on the re-render because the
+    controller flashes a FRESH empty PasswordChangeRequest (defence against
+    echoing plain-text passwords back into the DOM).
+
+    The form uses th:action so thymeleaf-extras-springsecurity6 auto-injects
+    the hidden _csrf field.
+-->
+<div id="changePasswordModal"
+     th:classappend="${openPasswordModal != null and openPasswordModal} ? '' : 'hidden'"
+     class="fixed inset-0 z-50"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="changePasswordModalTitle">
+
+    <!-- Backdrop; clicking it closes the modal. -->
+    <div data-modal-close="changePasswordModal" class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+
+    <!-- Modal panel -->
+    <div class="relative flex items-start sm:items-center justify-center min-h-screen p-4">
+        <div class="bg-[#161b22] border border-[#30363d] rounded-xl shadow-2xl max-w-md w-full p-6 relative">
+            <button type="button"
+                    data-modal-close="changePasswordModal"
+                    aria-label="Close"
+                    class="absolute top-3 right-3 text-gray-400 hover:text-gray-200">
+                <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+
+            <h2 id="changePasswordModalTitle" class="text-xl font-bold mb-1">Change password</h2>
+            <p class="text-sm text-gray-400 mb-4">Enter your current password and choose a new one.</p>
+
+            <form th:action="@{/settings/password}"
+                  th:object="${passwordChangeRequest}"
+                  method="post"
+                  class="space-y-4"
+                  novalidate>
+
+                <!-- Global form errors (rare — most errors bind to a specific field). -->
+                <div th:if="${#fields.hasGlobalErrors()}"
+                     class="p-3 rounded-md bg-red-900/40 border border-red-700 text-red-200 text-sm"
+                     role="alert">
+                    <ul class="list-disc list-inside space-y-1">
+                        <li th:each="err : ${#fields.globalErrors()}" th:text="${err}">Error message</li>
+                    </ul>
+                </div>
+
+                <div>
+                    <label for="currentPassword" class="block text-sm font-medium text-gray-300 mb-1">Current password</label>
+                    <div class="relative">
+                        <input type="password"
+                               id="currentPassword"
+                               th:field="*{currentPassword}"
+                               required
+                               autocomplete="current-password"
+                               class="w-full px-3 py-2 pr-10 bg-[#0d1117] border rounded-md text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-700 focus:border-purple-700"
+                               th:classappend="${#fields.hasErrors('currentPassword')} ? 'border-red-700' : 'border-[#30363d]'">
+                        <button type="button" data-password-toggle="currentPassword" aria-label="Show password" aria-pressed="false"
+                                class="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-200">
+                            <svg data-eye-closed xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
+                            </svg>
+                            <svg data-eye-open xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5 hidden">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                            </svg>
+                        </button>
+                    </div>
+                    <p th:if="${#fields.hasErrors('currentPassword')}" th:errors="*{currentPassword}" class="mt-1 text-sm text-red-400">Current password error</p>
+                </div>
+
+                <div>
+                    <label for="newPassword" class="block text-sm font-medium text-gray-300 mb-1">New password</label>
+                    <div class="relative">
+                        <input type="password"
+                               id="newPassword"
+                               th:field="*{newPassword}"
+                               required
+                               autocomplete="new-password"
+                               class="w-full px-3 py-2 pr-10 bg-[#0d1117] border rounded-md text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-700 focus:border-purple-700"
+                               th:classappend="${#fields.hasErrors('newPassword')} ? 'border-red-700' : 'border-[#30363d]'">
+                        <button type="button" data-password-toggle="newPassword" aria-label="Show password" aria-pressed="false"
+                                class="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-200">
+                            <svg data-eye-closed xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
+                            </svg>
+                            <svg data-eye-open xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5 hidden">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                            </svg>
+                        </button>
+                    </div>
+                    <p th:if="${#fields.hasErrors('newPassword')}" th:errors="*{newPassword}" class="mt-1 text-sm text-red-400">New password error</p>
+                    <p th:unless="${#fields.hasErrors('newPassword')}" class="mt-1 text-xs text-gray-500">8-128 characters, with at least one uppercase letter, one lowercase letter, and one number.</p>
+                </div>
+
+                <div>
+                    <label for="confirmNewPassword" class="block text-sm font-medium text-gray-300 mb-1">Confirm new password</label>
+                    <div class="relative">
+                        <input type="password"
+                               id="confirmNewPassword"
+                               th:field="*{confirmNewPassword}"
+                               required
+                               autocomplete="new-password"
+                               class="w-full px-3 py-2 pr-10 bg-[#0d1117] border rounded-md text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-700 focus:border-purple-700"
+                               th:classappend="${#fields.hasErrors('confirmNewPassword')} ? 'border-red-700' : 'border-[#30363d]'">
+                        <button type="button" data-password-toggle="confirmNewPassword" aria-label="Show password" aria-pressed="false"
+                                class="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-200">
+                            <svg data-eye-closed xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
+                            </svg>
+                            <svg data-eye-open xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5 hidden">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                            </svg>
+                        </button>
+                    </div>
+                    <p th:if="${#fields.hasErrors('confirmNewPassword')}" th:errors="*{confirmNewPassword}" class="mt-1 text-sm text-red-400">Confirm password error</p>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button"
+                            data-modal-close="changePasswordModal"
+                            class="px-4 py-2 text-gray-300 hover:text-gray-100">
+                        Cancel
+                    </button>
+                    <button type="submit"
+                            class="bg-purple-900 hover:bg-purple-800 text-white px-4 py-2 rounded-md font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-purple-700 focus:ring-offset-2 focus:ring-offset-[#161b22]">
+                        Update password
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<footer class="mt-16 border-t border-[#30363d] py-6 text-center text-xs text-gray-500">
+    &copy; <span th:text="${#dates.year(#dates.createNow())}">2026</span> DesHub &middot;
+    <a th:href="@{/terms}" class="hover:text-gray-300">Terms of Use</a>
+</footer>
+
+<!--
+    Password visibility toggle + generic modal open/close (same handlers as
+    profile.html and login.html so behaviour is consistent site-wide).
+-->
+<script>
+    // Flips the target input between password and text; also swaps the eye-open / eye-closed SVGs.
+    document.querySelectorAll('[data-password-toggle]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var input = document.getElementById(btn.getAttribute('data-password-toggle'));
+            if (!input) return;
+            var eyeClosed = btn.querySelector('[data-eye-closed]');
+            var eyeOpen = btn.querySelector('[data-eye-open]');
+            var willShow = input.type === 'password';
+            input.type = willShow ? 'text' : 'password';
+            if (eyeClosed) eyeClosed.classList.toggle('hidden', willShow);
+            if (eyeOpen) eyeOpen.classList.toggle('hidden', !willShow);
+            btn.setAttribute('aria-label', willShow ? 'Hide password' : 'Show password');
+            btn.setAttribute('aria-pressed', String(willShow));
+        });
+    });
+
+    // Opens the modal element with the supplied id, focuses the first input, and locks page scroll.
+    function openModalById(id) {
+        var modal = document.getElementById(id);
+        if (!modal) return;
+        modal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        var firstField = modal.querySelector('input, textarea, select');
+        if (firstField) firstField.focus();
+    }
+
+    // Closes the modal element with the supplied id and unlocks page scroll.
+    function closeModalById(id) {
+        var modal = document.getElementById(id);
+        if (!modal) return;
+        modal.classList.add('hidden');
+        document.body.style.overflow = '';
+    }
+
+    // Wires every [data-modal-open] button to its target modal.
+    document.querySelectorAll('[data-modal-open]').forEach(function (btn) {
+        btn.addEventListener('click', function () { openModalById(btn.getAttribute('data-modal-open')); });
+    });
+
+    // Wires every [data-modal-close] button (including the backdrop) to close its parent modal.
+    document.querySelectorAll('[data-modal-close]').forEach(function (btn) {
+        btn.addEventListener('click', function () { closeModalById(btn.getAttribute('data-modal-close')); });
+    });
+
+    // Closes any open modal when the user presses Escape.
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        document.querySelectorAll('[role="dialog"]').forEach(function (modal) {
+            if (!modal.classList.contains('hidden')) modal.classList.add('hidden');
+        });
+        document.body.style.overflow = '';
+    });
+
+    // If the change-password modal is already visible on page load (openPasswordModal flash after a
+    // validation failure), lock body scroll and focus the first input so keyboard users land inside
+    // the modal exactly as if they had clicked "Change password" themselves.
+    (function () {
+        var modal = document.getElementById('changePasswordModal');
+        if (modal && !modal.classList.contains('hidden')) {
+            document.body.style.overflow = 'hidden';
+            var firstField = modal.querySelector('input');
+            if (firstField) firstField.focus();
+        }
+    })();
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${query != null and !query.isEmpty() ? 'Search: ' + query + ' · DesHub' : 'Search · DesHub'}">Search &middot; DesHub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[#0d1117] text-gray-100 min-h-screen">
+
+<nav th:replace="~{fragments/nav :: navBar}"></nav>
+
+<main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <header class="mb-6">
+        <h1 class="text-2xl font-bold">Search results</h1>
+        <p th:if="${query != null and !query.isEmpty()}" class="text-sm text-gray-400 mt-1">
+            Showing matches for
+            <span class="text-gray-200 font-medium" th:text="${query}">query</span>.
+            <span th:if="${!results.isEmpty()}" th:text="|${results.size()} result(s).|">N results.</span>
+        </p>
+        <p th:if="${query == null or query.isEmpty()}" class="text-sm text-gray-400 mt-1">
+            Type a username or email in the search bar above.
+        </p>
+    </header>
+
+    <!-- Results list -->
+    <section th:if="${!results.isEmpty()}" class="space-y-2">
+        <a th:each="user : ${results}"
+           th:href="@{|/profile/${user.username}|}"
+           class="flex items-center gap-4 bg-[#161b22] border border-[#30363d] rounded-lg p-4 hover:border-purple-700 transition-colors">
+            <div class="w-12 h-12 rounded-full bg-gradient-to-br from-purple-700 to-purple-900 flex items-center justify-center text-white text-lg font-bold shrink-0">
+                <span th:text="${#strings.toUpperCase(#strings.substring(user.username, 0, 1))}">U</span>
+            </div>
+            <div class="flex-1 min-w-0">
+                <p class="font-semibold text-gray-100 truncate" th:text="${user.username}">username</p>
+                <p class="text-sm text-gray-400 truncate" th:text="${user.email}">email</p>
+            </div>
+            <span class="text-xs uppercase tracking-wider px-2 py-0.5 rounded-full border shrink-0"
+                  th:classappend="${user.role.name() == 'ADMIN'} ? 'bg-emerald-900/30 border-emerald-700 text-emerald-200' :
+                                  (${user.role.name() == 'ARTIST'} ? 'bg-purple-900/30 border-purple-700 text-purple-200' :
+                                                                      'bg-gray-700/30 border-gray-600 text-gray-300')"
+                  th:text="${user.role}">ROLE</span>
+        </a>
+    </section>
+
+    <!-- Empty state -->
+    <section th:if="${query != null and !query.isEmpty() and results.isEmpty()}"
+             class="bg-[#161b22] border border-[#30363d] rounded-lg p-10 text-center">
+        <svg class="w-12 h-12 text-gray-600 mx-auto mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+        </svg>
+        <p class="text-gray-400">No users matched
+            <span class="text-gray-200 font-medium" th:text="${query}">query</span>.
+        </p>
+    </section>
+</main>
+
+<footer class="mt-16 border-t border-[#30363d] py-6 text-center text-xs text-gray-500">
+    &copy; <span th:text="${#dates.year(#dates.createNow())}">2026</span> DesHub &middot;
+    <a th:href="@{/terms}" class="hover:text-gray-300">Terms of Use</a>
+</footer>
+</body>
+</html>

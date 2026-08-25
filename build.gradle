@@ -1,0 +1,70 @@
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '4.0.6'
+	id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.desHub'
+version = '0.0.1-SNAPSHOT'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	implementation 'org.springframework.boot:spring-boot-starter-security'
+	// OAuth2 client: adds Spring Security's OAuth2/OpenID Connect login support so
+	// users can sign in with Google. Coexists with form login: SecurityConfig wires
+	// BOTH .formLogin(...) and .oauth2Login(...) into the same filter chain. Google
+	// client-id / client-secret are injected from environment variables via the
+	// spring.security.oauth2.client.registration.google.* properties.
+	implementation 'org.springframework.boot:spring-boot-starter-oauth2-client'
+	implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
+	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+	implementation 'org.thymeleaf.extras:thymeleaf-extras-springsecurity6'
+	implementation 'org.bouncycastle:bcprov-jdk18on:1.78.1'
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	// Apache Tika core: content-based MIME detection from magic bytes.
+	// We use tika-core only (NOT tika-parsers) because we just need the
+	// Detector + TikaInputStream for file-type sniffing; we never parse
+	// document contents. This keeps the dependency footprint small.
+	implementation 'org.apache.tika:tika-core:2.9.2'
+	// springdoc-openapi: generates the OpenAPI spec from our Spring MVC
+	// controllers AND serves Swagger UI at /swagger-ui.html. Pinned per
+	// the SecureFromScratch walkthrough; see config/OpenApiConfig.java
+	// for the @OpenAPIDefinition metadata and the cookie-based
+	// @SecurityScheme that documents our JSESSIONID auth model.
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6'
+	// Apache Commons CSV: minimal CSV parser used by the "Bulk import
+	// media via CSV" feature. We use column-by-name access (record.get("url"))
+	// so the parser only ever reaches the single allowed column; any other
+	// column an attacker adds to the CSV header is rejected up front by the
+	// strict header check in MediaCsvImportService. No reflection-based
+	// bean binding (which would itself be a mass-assignment vector).
+	implementation 'org.apache.commons:commons-csv:1.11.0'
+	// PostgreSQL driver: DesHub's primary datastore is now Supabase (managed
+	// PostgreSQL). Declared runtimeOnly because application code compiles
+	// against JPA/Hibernate, never against the driver classes directly.
+	runtimeOnly 'org.postgresql:postgresql'
+	// H2 is kept for the TEST scope only, so @SpringBootTest can load the
+	// application context against a fast, hermetic in-memory database via the
+	// 'test' profile (src/test/resources/application-test.properties). It is no
+	// longer on the main runtime classpath now that we run on PostgreSQL.
+	testRuntimeOnly 'com.h2database:h2'
+	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-thymeleaf-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+}

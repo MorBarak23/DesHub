@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terms of Use &middot; DesHub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[#0d1117] text-gray-100 min-h-screen">
+
+<nav th:replace="~{fragments/nav :: navBar}"></nav>
+
+<main class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+
+    <header class="mb-8">
+        <h1 class="text-3xl font-bold">Terms of Use</h1>
+        <p class="text-sm text-gray-500 mt-1">Effective <span th:text="${#dates.format(#dates.createNow(), 'd MMMM yyyy')}">today</span></p>
+    </header>
+
+    <article class="space-y-6 text-gray-300 leading-relaxed">
+
+        <section>
+            <h2 class="text-xl font-semibold text-gray-100 mb-2">1. About DesHub</h2>
+            <p>DesHub is an academic project: a portfolio platform built from scratch with Spring Boot for educational purposes. It is not a commercial product and is not affiliated with any production hosting provider.</p>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-semibold text-gray-100 mb-2">2. Accounts</h2>
+            <p>You may create an account by choosing a unique username, providing a valid email address, and setting a password that is hashed using Argon2id before storage. Once chosen, your username is permanent and cannot be changed.</p>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-semibold text-gray-100 mb-2">3. Roles</h2>
+            <ul class="list-disc list-inside space-y-1 ml-2">
+                <li><span class="text-purple-300 font-medium">Artist</span> &mdash; can publish, edit, and delete their own projects.</li>
+                <li><span class="text-purple-300 font-medium">Visitor</span> &mdash; can browse public portfolios but cannot publish.</li>
+                <li><span class="text-emerald-300 font-medium">Admin</span> &mdash; the first registered user; oversees the platform.</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-semibold text-gray-100 mb-2">4. Content</h2>
+            <p>You retain ownership of work you publish on DesHub. By publishing, you grant the platform a non-exclusive licence to display your work in the context of your profile and the public homepage feed.</p>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-semibold text-gray-100 mb-2">5. Privacy</h2>
+            <p>The platform stores only the data you provide directly: username, email address, the Argon2id hash of your password, your optional biography, and projects you publish. Passwords are never stored in plaintext and are never returned in any API response or rendered template.</p>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-semibold text-gray-100 mb-2">6. Acceptable use</h2>
+            <p>Do not publish content you do not have rights to, do not impersonate other people, and do not attempt to bypass the platform's security controls.</p>
+        </section>
+    </article>
+
+</main>
+
+<footer class="mt-16 border-t border-[#30363d] py-6 text-center text-xs text-gray-500">
+    &copy; <span th:text="${#dates.year(#dates.createNow())}">2026</span> DesHub
+</footer>
+</body>
+</html>

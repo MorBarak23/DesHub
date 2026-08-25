@@ -1,0 +1,52 @@
+HELP.md
+.gradle
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+### VS Code ###
+.vscode/
+
+### Local environment / secrets ###
+# Never commit database credentials or other secrets. DB_URL / DB_USERNAME /
+# DB_PASSWORD are supplied via environment variables (see application.properties);
+# any local dotenv files that hold them stay out of source control.
+.env
+.env.*
+!.env.example
+
+# Claude context files
+CLAUDE.md
+.claude/
+
+# Local uploaded media from testing
+uploads/

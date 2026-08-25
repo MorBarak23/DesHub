@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="|${profile.username} &middot; DesHub|">Profile &middot; DesHub</title>
+    <!-- Tailwind CSS via Play CDN; suitable for development and academic projects -->
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[#0d1117] text-gray-100 min-h-screen">
+
+<!-- Shared navigation bar -->
+<nav th:replace="~{fragments/nav :: navBar}"></nav>
+
+<main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <!-- Profile header card -->
+    <header class="bg-[#161b22] border border-[#30363d] rounded-xl p-6 sm:p-8 flex flex-col sm:flex-row items-center sm:items-start gap-6">
+
+        <!--
+            Avatar: real /avatar/{id} image when the user has uploaded one, otherwise the initial-letter
+            gradient placeholder. Uses profile.avatarStoredFilename (from UserResponse) as a cache-buster
+            so the browser refetches immediately after a re-upload.
+        -->
+        <img th:if="${profile.avatarStoredFilename != null}"
+             th:src="@{|/avatar/${profile.id}?v=${profile.avatarStoredFilename}|}"
+             th:alt="|${profile.username}'s avatar|"
+             class="w-24 h-24 sm:w-32 sm:h-32 rounded-full object-cover bg-[#0d1117] border border-[#30363d] shrink-0">
+        <div th:if="${profile.avatarStoredFilename == null}"
+             class="w-24 h-24 sm:w-32 sm:h-32 rounded-full bg-gradient-to-br from-purple-700 to-purple-900 flex items-center justify-center text-white text-4xl sm:text-5xl font-bold shrink-0">
+            <span th:text="${#strings.toUpperCase(#strings.substring(profile.username, 0, 1))}">U</span>
+        </div>
+
+        <!-- Identity block -->
+        <div class="flex-1 text-center sm:text-left min-w-0">
+            <div class="flex items-center justify-center sm:justify-start gap-3 flex-wrap">
+                <h1 class="text-3xl font-bold" th:text="${profile.username}">username</h1>
+                <span class="text-xs uppercase tracking-wider bg-purple-900/40 border border-purple-700 text-purple-200 px-2 py-0.5 rounded-full"
+                      th:text="${profile.role}">ARTIST</span>
+                <!-- "You" badge when viewing your own profile -->
+                <span th:if="${isOwner}" class="text-xs bg-emerald-900/40 border border-emerald-700 text-emerald-200 px-2 py-0.5 rounded-full">You</span>
+            </div>
+            <p class="text-sm text-gray-400 mt-1" th:text="${profile.email}">email</p>
+            <!-- break-words + [overflow-wrap:anywhere] so a long unbroken string in the bio wraps inside the card. -->
+            <p class="mt-4 text-gray-300 whitespace-pre-line break-words [overflow-wrap:anywhere]"
+               th:text="${profile.bio != null and !profile.bio.isEmpty() ? profile.bio : (isOwner ? 'You haven''t written a bio yet. Click Edit bio to add one.' : 'No bio yet.')}">
+                Bio goes here.
+            </p>
+            <!-- Owner-only "Edit bio" trigger. Two-tier security: even if a hostile user forges POST /profile/bio, UserService.updateBio derives the target user from the SecurityContextHolder so they can only mutate their OWN bio. -->
+            <div th:if="${isOwner}" class="mt-3">
+                <button type="button"
+                        data-modal-open="editBioModal"
+                        class="inline-flex items-center gap-1.5 text-sm bg-[#0d1117] hover:bg-[#1f242c] border border-[#30363d] text-gray-100 px-3 py-1.5 rounded-md transition-colors">
+                    <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" />
+                    </svg>
+                    Edit bio
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Projects section -->
+    <section class="mt-10">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-2xl font-bold">
+                Projects
+                <span class="text-sm font-normal text-gray-500 ml-2" th:text="|(${projects.size()})|">(0)</span>
+            </h2>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+
+            <!--
+                OWNER-ONLY: "Add new project" placeholder card.
+                Rendered only when th:if=${isOwner} (UUID equality check happens in
+                ProfileController). Two-tier security: even if a hostile user
+                inspects the HTML and discovers /project, ProjectService.create()
+                enforces the @PreAuthorize ownership check at the service layer.
+            -->
+            <button th:if="${isOwner}"
+                    type="button"
+                    data-modal-open="newProjectModal"
+                    class="group flex flex-col items-center justify-center min-h-[16rem] bg-[#161b22] border-2 border-dashed border-[#30363d] hover:border-purple-700 rounded-lg p-6 transition-colors">
+                <div class="w-14 h-14 rounded-full bg-purple-900/30 border border-purple-700/50 group-hover:bg-purple-900/50 flex items-center justify-center transition-colors">
+                    <svg class="w-7 h-7 text-purple-300" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                </div>
+                <span class="mt-3 font-semibold text-gray-200 group-hover:text-purple-300 transition-colors">Add new project</span>
+                <span class="mt-1 text-xs text-gray-500">Create a folder for your work</span>
+            </button>
+
+            <!-- Project cards -->
+            <a th:each="project : ${projects}"
+               th:href="@{|/project/${project.id}|}"
+               class="bg-[#161b22] border border-[#30363d] rounded-lg overflow-hidden hover:border-purple-700 transition-colors group flex flex-col">
+                <!-- Cover area: real thumbnail when the project has one, otherwise the generic placeholder icon. -->
+                <div class="aspect-video bg-gradient-to-br from-purple-900/30 via-[#161b22] to-[#0d1117] flex items-center justify-center border-b border-[#30363d] overflow-hidden">
+                    <img th:if="${project.thumbnailMediaId != null}"
+                         th:src="@{|/media/${project.thumbnailMediaId}|}"
+                         th:alt="${project.title}"
+                         class="w-full h-full object-cover">
+                    <svg th:if="${project.thumbnailMediaId == null}"
+                         class="w-12 h-12 text-purple-400/60 group-hover:text-purple-400 transition-colors" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75A1.5 1.5 0 0 0 2.25 6v12a1.5 1.5 0 0 0 1.5 1.5Z" />
+                    </svg>
+                </div>
+                <div class="p-4 flex-1 flex flex-col">
+                    <h3 class="font-semibold text-gray-100 truncate" th:text="${project.title}">Project title</h3>
+                    <!-- break-words + [overflow-wrap:anywhere] guarantee that a long unbroken string (URL, hash, etc.) wraps inside the card instead of overflowing the layout. -->
+                    <p class="text-sm text-gray-400 mt-1 line-clamp-2 flex-1 break-words [overflow-wrap:anywhere]" th:text="${project.description != null ? project.description : 'No description.'}">Description</p>
+                    <p class="mt-3 text-xs text-gray-500">
+                        Updated <span th:text="${#temporals.format(project.updatedAt, 'd MMM yyyy')}">date</span>
+                    </p>
+                </div>
+            </a>
+        </div>
+
+        <!-- Empty state for non-owners viewing an empty portfolio -->
+        <div th:if="${projects.isEmpty() and !isOwner}"
+             class="col-span-full bg-[#161b22] border border-[#30363d] rounded-lg p-10 text-center mt-2">
+            <p class="text-gray-400" th:text="|${profile.username} hasn't published any projects yet.|">No projects yet.</p>
+        </div>
+    </section>
+</main>
+
+<!--
+    CREATE-PROJECT MODAL (owner only).
+
+    The modal is rendered ONLY when the viewer is the owner (th:if=${isOwner}).
+    Default state is hidden. It opens automatically when 'openNewProjectModal'
+    is true in the model — which happens after a failed POST /project, because
+    ProjectController flashes the BindingResult and form data back through
+    RedirectAttributes. That way validation errors render inline with the
+    user's input still in place, instead of a cold-empty form.
+-->
+<div th:if="${isOwner}"
+     id="newProjectModal"
+     th:classappend="${openNewProjectModal != null and openNewProjectModal} ? '' : 'hidden'"
+     class="fixed inset-0 z-50"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="newProjectModalTitle">
+
+    <!-- Backdrop. Clicking it closes the modal. -->
+    <div data-modal-close="newProjectModal" class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+
+    <!-- Modal panel -->
+    <div class="relative flex items-start sm:items-center justify-center min-h-screen p-4">
+        <div class="bg-[#161b22] border border-[#30363d] rounded-xl shadow-2xl max-w-md w-full p-6 relative">
+            <button type="button"
+                    data-modal-close="newProjectModal"
+                    aria-label="Close"
+                    class="absolute top-3 right-3 text-gray-400 hover:text-gray-200">
+                <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+
+            <h2 id="newProjectModalTitle" class="text-xl font-bold mb-1">Create new project</h2>
+            <p class="text-sm text-gray-400 mb-4">A project is a folder where you can publish related work.</p>
+
+            <form th:action="@{/project}" th:object="${newProject}" method="post" class="space-y-4" novalidate>
+
+                <div>
+                    <label for="newProjectTitle" class="block text-sm font-medium text-gray-300 mb-1">Title</label>
+                    <input type="text"
+                           id="newProjectTitle"
+                           th:field="*{title}"
+                           required
+                           maxlength="30"
+                           class="w-full px-3 py-2 bg-[#0d1117] border rounded-md text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-700 focus:border-purple-700"
+                           th:classappend="${#fields.hasErrors('title')} ? 'border-red-700' : 'border-[#30363d]'">
+                    <p th:if="${#fields.hasErrors('title')}" th:errors="*{title}" class="mt-1 text-sm text-red-400">Title error</p>
+                    <p th:unless="${#fields.hasErrors('title')}" class="mt-1 text-xs text-gray-500">Up to 30 characters.</p>
+                </div>
+
+                <div>
+                    <label for="newProjectDescription" class="block text-sm font-medium text-gray-300 mb-1">Description <span class="text-gray-500 font-normal">(optional)</span></label>
+                    <textarea id="newProjectDescription"
+                              th:field="*{description}"
+                              rows="4"
+                              maxlength="200"
+                              class="w-full px-3 py-2 bg-[#0d1117] border rounded-md text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-700 focus:border-purple-700 resize-y"
+                              th:classappend="${#fields.hasErrors('description')} ? 'border-red-700' : 'border-[#30363d]'"></textarea>
+                    <p th:if="${#fields.hasErrors('description')}" th:errors="*{description}" class="mt-1 text-sm text-red-400">Description error</p>
+                    <p th:unless="${#fields.hasErrors('description')}" class="mt-1 text-xs text-gray-500">Up to 200 characters.</p>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button"
+                            data-modal-close="newProjectModal"
+                            class="px-4 py-2 text-gray-300 hover:text-gray-100">
+                        Cancel
+                    </button>
+                    <button type="submit"
+                            class="bg-purple-900 hover:bg-purple-800 text-white px-4 py-2 rounded-md font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-purple-700 focus:ring-offset-2 focus:ring-offset-[#161b22]">
+                        Create project
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!--
+    EDIT BIO MODAL (owner only).
+    Rendered only when the viewer owns the profile (th:if=${isOwner}). Opens on
+    demand from the "Edit bio" button, and opens automatically on a validation
+    failure because UserController flashes openEditBioModal=true so the modal
+    re-appears with the BindingResult errors visible and the user's typed text
+    still in place.
+-->
+<div th:if="${isOwner}"
+     id="editBioModal"
+     th:classappend="${openEditBioModal != null and openEditBioModal} ? '' : 'hidden'"
+     class="fixed inset-0 z-50"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="editBioModalTitle">
+
+    <!-- Backdrop; clicking it closes the modal. -->
+    <div data-modal-close="editBioModal" class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+
+    <!-- Modal panel -->
+    <div class="relative flex items-start sm:items-center justify-center min-h-screen p-4">
+        <div class="bg-[#161b22] border border-[#30363d] rounded-xl shadow-2xl max-w-md w-full p-6 relative">
+            <button type="button"
+                    data-modal-close="editBioModal"
+                    aria-label="Close"
+                    class="absolute top-3 right-3 text-gray-400 hover:text-gray-200">
+                <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+
+            <h2 id="editBioModalTitle" class="text-xl font-bold mb-1">Edit bio</h2>
+            <p class="text-sm text-gray-400 mb-4">Write a short introduction that appears on your profile.</p>
+
+            <!--
+                Posts to /profile/bio. th:action ensures Thymeleaf-extras-springsecurity6 auto-injects the
+                hidden _csrf field. The bound bean is bioUpdateRequest (a plain JavaBean) so th:field works
+                and repopulates the textarea from the flashed DTO on a validation-failure re-render.
+            -->
+            <form th:action="@{/profile/bio}" th:object="${bioUpdateRequest}" method="post" class="space-y-4" novalidate>
+                <div>
+                    <label for="editBioTextarea" class="block text-sm font-medium text-gray-300 mb-1">
+                        Bio <span class="text-gray-500 font-normal">(optional)</span>
+                    </label>
+                    <textarea id="editBioTextarea"
+                              th:field="*{bio}"
+                              rows="5"
+                              maxlength="1000"
+                              placeholder="Tell visitors a little about your work..."
+                              class="w-full px-3 py-2 bg-[#0d1117] border rounded-md text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-700 focus:border-purple-700 resize-y"
+                              th:classappend="${#fields.hasErrors('bio')} ? 'border-red-700' : 'border-[#30363d]'"></textarea>
+                    <p th:if="${#fields.hasErrors('bio')}" th:errors="*{bio}" class="mt-1 text-sm text-red-400">Bio error</p>
+                    <p th:unless="${#fields.hasErrors('bio')}" class="mt-1 text-xs text-gray-500">Up to 1000 characters. Leave blank to clear your bio.</p>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button"
+                            data-modal-close="editBioModal"
+                            class="px-4 py-2 text-gray-300 hover:text-gray-100">
+                        Cancel
+                    </button>
+                    <button type="submit"
+                            class="bg-purple-900 hover:bg-purple-800 text-white px-4 py-2 rounded-md font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-purple-700 focus:ring-offset-2 focus:ring-offset-[#161b22]">
+                        Save bio
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<footer class="mt-16 border-t border-[#30363d] py-6 text-center text-xs text-gray-500">
+    &copy; <span th:text="${#dates.year(#dates.createNow())}">2026</span> DesHub &middot;
+    <a th:href="@{/terms}" class="hover:text-gray-300">Terms of Use</a>
+</footer>
+
+<!--
+    Generic modal toggle script.
+    Buttons with data-modal-open="<id>" open the modal with that id;
+    buttons with data-modal-close="<id>" close it. The script also wires
+    Escape-key dismiss and click-outside dismiss for any modal on the page.
+-->
+<script>
+    // Opens the modal element with the supplied id, focuses the first input, and locks page scroll.
+    function openModalById(id) {
+        var modal = document.getElementById(id);
+        if (!modal) return;
+        modal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        var firstField = modal.querySelector('input, textarea, select');
+        if (firstField) firstField.focus();
+    }
+
+    // Closes the modal element with the supplied id and unlocks page scroll.
+    function closeModalById(id) {
+        var modal = document.getElementById(id);
+        if (!modal) return;
+        modal.classList.add('hidden');
+        document.body.style.overflow = '';
+    }
+
+    // Wires every [data-modal-open] button to its target modal.
+    document.querySelectorAll('[data-modal-open]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            openModalById(btn.getAttribute('data-modal-open'));
+        });
+    });
+
+    // Wires every [data-modal-close] button (including the backdrop) to close its parent modal.
+    document.querySelectorAll('[data-modal-close]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            closeModalById(btn.getAttribute('data-modal-close'));
+        });
+    });
+
+    // Closes any open modal when the user presses Escape.
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        document.querySelectorAll('[role="dialog"]').forEach(function (modal) {
+            if (!modal.classList.contains('hidden')) modal.classList.add('hidden');
+        });
+        document.body.style.overflow = '';
+    });
+</script>
+</body>
+</html>

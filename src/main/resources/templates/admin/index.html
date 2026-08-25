@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel &middot; DesHub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[#0d1117] text-gray-100 min-h-screen">
+
+<!-- Shared navigation bar; the Admin button is highlighted because hasRole('ADMIN') is true here -->
+<nav th:replace="~{fragments/nav :: navBar}"></nav>
+
+<main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <header class="flex items-center gap-3 mb-8">
+        <div class="w-10 h-10 rounded-md bg-purple-900/40 border border-purple-700 flex items-center justify-center text-purple-200">
+            <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
+            </svg>
+        </div>
+        <div>
+            <h1 class="text-3xl font-bold">Admin Panel</h1>
+            <p class="text-sm text-gray-400">Restricted area. You are seeing this because your role is <span class="text-purple-300 font-medium">ADMIN</span>.</p>
+        </div>
+    </header>
+
+    <!-- Stats strip -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+        <div class="bg-[#161b22] border border-[#30363d] rounded-lg p-5">
+            <p class="text-xs uppercase tracking-wider text-gray-500">Total users</p>
+            <p class="text-3xl font-bold text-gray-100 mt-1" th:text="${users.size()}">0</p>
+        </div>
+        <div class="bg-[#161b22] border border-[#30363d] rounded-lg p-5">
+            <p class="text-xs uppercase tracking-wider text-gray-500">Artists</p>
+            <p class="text-3xl font-bold text-purple-300 mt-1"
+               th:text="${#lists.size(users.?[role.name() == 'ARTIST'])}">0</p>
+        </div>
+        <div class="bg-[#161b22] border border-[#30363d] rounded-lg p-5">
+            <p class="text-xs uppercase tracking-wider text-gray-500">Admins</p>
+            <p class="text-3xl font-bold text-emerald-300 mt-1"
+               th:text="${#lists.size(users.?[role.name() == 'ADMIN'])}">0</p>
+        </div>
+    </section>
+
+    <!-- User table -->
+    <section class="bg-[#161b22] border border-[#30363d] rounded-xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-[#30363d]">
+            <h2 class="text-lg font-semibold">All users</h2>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-[#0d1117] text-xs uppercase tracking-wider text-gray-500">
+                <tr>
+                    <th class="text-left px-6 py-3 font-medium">Username</th>
+                    <th class="text-left px-6 py-3 font-medium">Email</th>
+                    <th class="text-left px-6 py-3 font-medium">Role</th>
+                    <th class="text-left px-6 py-3 font-medium">Joined</th>
+                </tr>
+                </thead>
+                <tbody class="divide-y divide-[#30363d]">
+                <tr th:each="user : ${users}" class="hover:bg-[#1f242c] transition-colors">
+                    <td class="px-6 py-3">
+                        <a th:href="@{|/profile/${user.username}|}" class="flex items-center gap-2 hover:text-purple-300">
+                            <div class="w-7 h-7 rounded-full bg-gradient-to-br from-purple-700 to-purple-900 flex items-center justify-center text-white text-xs font-bold">
+                                <span th:text="${#strings.toUpperCase(#strings.substring(user.username, 0, 1))}">U</span>
+                            </div>
+                            <span class="font-medium" th:text="${user.username}">user</span>
+                        </a>
+                    </td>
+                    <td class="px-6 py-3 text-gray-400" th:text="${user.email}">email</td>
+                    <td class="px-6 py-3">
+                        <span class="text-xs uppercase tracking-wider px-2 py-0.5 rounded-full border"
+                              th:classappend="${user.role.name() == 'ADMIN'} ? 'bg-emerald-900/30 border-emerald-700 text-emerald-200' :
+                                              (${user.role.name() == 'ARTIST'} ? 'bg-purple-900/30 border-purple-700 text-purple-200' :
+                                                                                  'bg-gray-700/30 border-gray-600 text-gray-300')"
+                              th:text="${user.role}">ROLE</span>
+                    </td>
+                    <td class="px-6 py-3 text-gray-400 text-xs" th:text="${#temporals.format(user.createdAt, 'd MMM yyyy, HH:mm')}">date</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div th:if="${users.isEmpty()}" class="px-6 py-8 text-center text-gray-500">No users yet.</div>
+    </section>
+
+    <p class="mt-6 text-xs text-gray-500 text-center">
+        Promote / demote / delete controls coming in a future iteration. This panel is a read-only placeholder for now.
+    </p>
+</main>
+
+<footer class="mt-16 border-t border-[#30363d] py-6 text-center text-xs text-gray-500">
+    &copy; <span th:text="${#dates.year(#dates.createNow())}">2026</span> DesHub &middot;
+    <a th:href="@{/terms}" class="hover:text-gray-300">Terms of Use</a>
+</footer>
+</body>
+</html>
