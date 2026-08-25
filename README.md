@@ -8,7 +8,7 @@
 
 This application was developed as a core project for the **Secure Development course at Afeka College of Engineering**. Its primary goal is to demonstrate the practical, end-to-end implementation of robust web security mechanisms and defensive coding practices within a modern Java environment.
 
-![DesHub Homepage](images/Home-page.png)
+![DesHub Homepage](Screenshots/Home-page.png)
 
 ---
 
@@ -34,7 +34,7 @@ This application was developed as a core project for the **Secure Development co
 - **Secure Avatar Pipeline:** Independent, hardened upload system specifically for user profile pictures.
 - **Settings Dashboard:** Manage account details, track total projects, and securely update passwords.
 
-![Artist Profile](images/Artist-profile.png)
+![Artist Profile](Screenshots/Artist-profile.png)
 
 ---
 
@@ -62,7 +62,7 @@ Built on a modern, scalable backend-for-frontend (BFF) architecture:
 - **Security & Hashing:** Argon2id (Bouncy Castle)
 - **File Processing:** Apache Tika (MIME detection), Apache Commons CSV
 
-![Admin Panel](images/Admin-panel.png)
+![Admin Panel](Screenshots/Admin-panel.png)
 
 ---
 
@@ -96,4 +96,4 @@ Navigate to http://localhost:8080 in your browser.
 - **Swagger UI:** http://localhost:8080/swagger-ui.html
 - **OpenAPI Specs:** http://localhost:8080/v3/api-docs
 
-![DesHub Login Page](images/Login-page.png)
+![DesHub Login Page](Screenshots/Login-page.png)
