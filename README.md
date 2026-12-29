@@ -1,99 +1,129 @@
-# DesHub - Secure Portfolio & Networking Platform 🎨🔒
+# DesHub - Secure Portfolio Platform for Artists
 
-**DesHub** is a comprehensive, high-performance web platform designed for artists and creators to publish and manage their portfolios. Built with a primary focus on **defense-in-depth security**, it ensures that every user, project, and media file is rigorously protected against modern web vulnerabilities.
+DesHub is a web platform where artists publish and manage their portfolios. It is a server-rendered Spring Boot application, and security was treated as a design requirement in every feature.
 
----
-
-## 🎓 Academic Context
-
-This application was developed as a core project for the **Secure Development course at Afeka College of Engineering**. Its primary goal is to demonstrate the practical, end-to-end implementation of robust web security mechanisms and defensive coding practices within a modern Java environment.
+Built for the **Secure Development** course at **Afeka College of Engineering**.
 
 ![DesHub Homepage](Screenshots/Home-page.png)
 
 ---
 
-## ✨ Core Features
+## Features
 
-### 🛡️ Smart Authentication & Access
+### Accounts and Access
 
-- **Role-Based Ecosystem:** Distinct user roles (`ADMIN`, `ARTIST`, `VISITOR`) with strictly enforced permissions.
-- **Google OAuth2 & Native Login:** Seamless "Continue with Google" integration alongside native email registration.
-- **Native Email Verification:** Real-time email token verification workflow for new native accounts.
-- **Persistent Sessions:** Secure, 30-day `HttpOnly` remember-me cookies for uninterrupted UX.
+- **Roles:** `ADMIN`, `ARTIST` and `VISITOR`. New users choose between artist and visitor.
+- **Two ways to sign in:** Username and password, or Google (OAuth2 / OpenID Connect).
+- **Email verification:** New accounts must be verified through a single link that expires after 24 hours. In this development version the link is written to the server log and no email is sent.
+- **Remember me:** Optional 30-day login using an `HttpOnly` cookie.
 
-### 🖼️ Project & Media Management
+### Projects and Media
 
-- **Advanced Project CRUD:** Create, edit, and manage projects with dynamic media galleries.
-- **Dynamic Thumbnails:** Auto-assigned cover images with the ability to manually set or update project thumbnails.
-- **Hardened Media Lightbox:** Immersive, responsive media viewer anchored directly to the content for optimal UX, featuring keyboard navigation and safe video destruction.
-- **Bulk CSV Import:** Upload multiple media URLs instantly via a strict, single-column CSV importer.
+- **Projects:** Create, edit and delete projects, each with a gallery of up to 20 images and videos.
+- **Three ways to add media:** File upload, import from a URL, or bulk import from a CSV file of URLs.
+- **Cover images:** Assigned automatically, and can be changed by the owner.
+- **Media viewer:** Full gallery view with keyboard navigation.
 
-### 👤 Customizable Profiles
+### Profiles
 
-- **Artist Pages:** Dedicated public profiles showcasing user bios, avatars, and project cards.
-- **Secure Avatar Pipeline:** Independent, hardened upload system specifically for user profile pictures.
-- **Settings Dashboard:** Manage account details, track total projects, and securely update passwords.
+- **Public artist pages:** Bio, avatar and project cards.
+- **Settings:** Update the avatar and password, and view account details.
 
 ![Artist Profile](Screenshots/Artist-profile.png)
 
 ---
 
-## 🔐 Security Architecture & Defenses (The Core)
+## Security
 
-DesHub does not rely on framework defaults. Every feature is layered under an intentional security model:
+DesHub builds on Spring Security and adds its own checks where the framework does not cover the risk.
 
-- **🛡️ SSRF Defense (6-Layer Guard):** External media URL imports are protected by strict protocol limits, domain allowlists, DNS-rebinding mitigation, local-IP blocking, and streaming size caps.
-- **🛑 Mass-Assignment Prevention:** A robust 4-layer defense using narrow DTOs, `@InitBinder` whitelists, `updatable=false` entity constraints, and strict JSON deserialization rules.
-- **🔑 IDOR Prevention:** User identity is strictly derived from the server-side `SecurityContextHolder` (never trusting client-side IDs), backed by precise `@PreAuthorize` method security.
-- **📁 Hardened File Uploads:** Validates files using **Apache Tika** magic-byte MIME detection (ignoring client headers), assigns UUID-only filenames, and enforces path-traversal kill-switches and strict size caps (50MB).
-- **🍪 Secure Sessions (BFF Pattern):** Stateful sessions using `HttpOnly` cookies. No vulnerable JWTs in `localStorage`. Includes session-fixation defense and concurrent login controls.
-- **⚔️ CSRF & XSS Mitigation:** Synchronizer Token Pattern (auto-injected by Thymeleaf) and strict server-side rendering to neutralize cross-site scripting attacks.
+| Risk | How it is handled |
+| --- | --- |
+| **SSRF** (media import from URL) | HTTPS only, a domain allowlist, blocking of private and local IP addresses, no redirects, timeouts and a size limit |
+| **IDOR** | The user's identity comes from the server-side session, and `@PreAuthorize` checks project ownership before every change |
+| **Mass assignment** | Narrow DTOs, `@InitBinder` field allowlists and `updatable = false` on sensitive columns |
+| **Malicious uploads** | File type detected from content with Apache Tika, random UUID filenames, path traversal checks and a 50 MB limit |
+| **CSRF** | A cookie-based CSRF token (`CookieCsrfTokenRepository`), required on every state-changing request |
+| **XSS** | Thymeleaf escapes user content by default, and unescaped output is not used |
+| **Password storage** | Argon2id hashing |
+| **Session attacks** | Server-side sessions, with a new session ID issued at login |
+| **Token theft** | Only a SHA-256 hash of each email verification token is stored |
 
----
-
-## 🛠️ Tech Stack & Architecture
-
-Built on a modern, scalable backend-for-frontend (BFF) architecture:
-
-- **Language:** Java 21 (Adoptium Temurin)
-- **Framework:** Spring Boot 4.0.6 & Spring Security 7
-- **Database:** Supabase (Managed PostgreSQL) / Spring Data JPA
-- **Frontend:** Thymeleaf (Server-Side Rendering) & Tailwind CSS
-- **Security & Hashing:** Argon2id (Bouncy Castle)
-- **File Processing:** Apache Tika (MIME detection), Apache Commons CSV
+**Known limitation:** DNS rebinding protection is best effort. Addresses are checked before the request, but the connection is not pinned to the checked address. The domain allowlist is the main defense.
 
 ![Admin Panel](Screenshots/Admin-panel.png)
 
 ---
 
-## 🚀 Getting Started
+## Tech Stack
 
-### 1. Environment Variables
+- **Language:** Java 21
+- **Framework:** Spring Boot 4, Spring MVC, Spring Security 7
+- **Database:** PostgreSQL (hosted on Supabase), Spring Data JPA
+- **Frontend:** Thymeleaf, Tailwind CSS
+- **Libraries:** Apache Tika, Apache Commons CSV, Bouncy Castle
+- **Testing:** JUnit, Spring Boot Test, H2
 
-Configure the following variables in your environment or IDE:
+---
 
-```bash
-DB_URL="jdbc:postgresql://db.<ref>.supabase.co:5432/postgres?sslmode=require"
-DB_USERNAME="postgres"
-DB_PASSWORD="<your-db-password>"
-REMEMBER_ME_KEY="<a-long-random-string>"
-GOOGLE_CLIENT_ID="<id>.apps.googleusercontent.com" # Optional
-GOOGLE_CLIENT_SECRET="<secret>" # Optional
+## Getting Started
+
+**Requirements:** Java 21 and a PostgreSQL database.
+
+### 1. Set the environment variables
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `DB_URL` | Yes | `jdbc:postgresql://<host>:5432/postgres?sslmode=require` |
+| `DB_USERNAME` | Yes | Database user |
+| `DB_PASSWORD` | Yes | Database password |
+| `GOOGLE_CLIENT_ID` | Yes | Google OAuth client ID. Any placeholder value works if you do not need Google sign-in |
+| `GOOGLE_CLIENT_SECRET` | Yes | Google OAuth client secret. A placeholder works here too |
+| `REMEMBER_ME_KEY` | In production | A long random string that signs the remember-me cookie |
+
+### 2. Set the storage folders
+
+Uploaded files are saved outside the project. Change these two paths in `src/main/resources/application.properties` to folders on your machine:
+
+```properties
+deshub.media.storage-path=C:/path/to/uploads/media
+deshub.avatar.storage-path=C:/path/to/uploads/avatars
 ```
 
-### 2. Run The Application
+### 3. Run the application
 
-Write the following line in the bash:
+Windows:
 
-```bash
-./gradlew.bat bootRun
+```powershell
+.\gradlew.bat bootRun
 ```
 
-Navigate to http://localhost:8080 in your browser.
+macOS or Linux:
 
-### 3. API Documentation
+```bash
+./gradlew bootRun
+```
 
-- **Swagger UI:** http://localhost:8080/swagger-ui.html
-- **OpenAPI Specs:** http://localhost:8080/v3/api-docs
+Open http://localhost:8080. The first account registered becomes the administrator.
+
+API documentation is available at http://localhost:8080/swagger-ui.html.
 
 ![DesHub Login Page](Screenshots/Login-page.png)
+
+---
+
+## Tests
+
+The project has 19 automated tests covering login, authorization, CSRF, project creation, and profile and password changes. They run on an in-memory H2 database, so PostgreSQL is not needed. The two Google variables must be set, and placeholder values are enough.
+
+```bash
+./gradlew test
+```
+
+---
+
+## Author
+
+**Mor Barak**, Computer Science student at Afeka College of Engineering
+
+[Website](https://morbarak23.github.io) | [GitHub](https://github.com/MorBarak23)
